@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Торги: Симулятор рейтинга и сделок B2B</title>
+  <style>
+    :root {
+      --bg-deep: #071324;
+      --bg-navy: #0d1e38;
+      --bg-panel: #122747;
+      --border-soft: rgba(148, 163, 184, 0.18);
+      --card-white: #ffffff;
+      --card-muted: #f8fafc;
+      --text-dark: #0f172a;
+      --text-gray: #475569;
+      --text-light: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #059669;
+      --green-bg: #d1fae5;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --shadow-card: 0 12px 30px -8px rgba(2, 6, 23, 0.45);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(circle at 15% 10%, #142c52 0%, var(--bg-deep) 55%, #040b16 100%);
+      color: var(--text-light);
+      min-height: 100vh;
+      line-height: 1.45;
+      padding-bottom: 64px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 19, 36, 0.85);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 6px 10px;
+      border-radius: 8px;
+      text-transform: uppercase;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-tab:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-tab.active {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    }
+
+    .progress-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      font-weight: 700;
+    }
+
+    /* Container & Hero */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 0;
+    }
+
+    .hero-strip {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(245, 158, 11, 0.1));
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .hero-strip h1 {
+      font-size: clamp(20px, 2.4vw, 27px);
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .hero-strip p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 720px;
+    }
+
+    .hero-kpis {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-chip {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .kpi-chip span {
+      display: block;
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    .kpi-chip strong {
+      font-size: 14px;
+      color: #fff;
+    }
+
+    /* Views */
+    .view-section {
+      display: none;
+      animation: fadeIn 0.28s ease;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* DASHBOARD 1 LAYOUT */
+    .d1-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .d1-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .white-card {
+      background: var(--card-white);
+      color: var(--text-dark);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+      border-left: 5px solid var(--blue);
+    }
+
+    .white-card.amber-accent {
+      border-left-color: #f59e0b;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .eyebrow.amber {
+      color: #d97706;
+    }
+
+    .buyer-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .meta-line {
+      font-size: 13px;
+      color: var(--text-gray);
+      margin-bottom: 4px;
+    }
+
+    .rating-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .rating-badge {
+      font-weight: 800;
+      color: var(--green);
+      background: var(--green-bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    /* Deal History */
+    .history-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      display: grid;
+      grid-template-columns: 46px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: #f8fafc;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s ease;
+    }
+
+    .history-item:hover {
+      border-color: #cbd5e1;
+      transform: translateX(2px);
+    }
+
+    .history-item.bad {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .history-item.bad strong,
+    .history-item.bad .status-text {
+      color: var(--red);
+      font-weight: 800;
+    }
+
+    .status-text.ok {
+      color: var(--green);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .status-text.bad {
+      font-size: 11px;
+      text-align: right;
+    }
+
+    .history-footer {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    /* 6 Signal Cards */
+    .signals-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 680px) {
+      .signals-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .signal-card {
+      background: var(--card-white);
+      color: var(--text-dark);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      border-left: 5px solid var(--blue);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, outline 0.18s ease;
+      position: relative;
+    }
+
+    .signal-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 18px 34px -10px rgba(2, 6, 23, 0.6);
+    }
+
+    .signal-card.selected {
+      outline: 3px solid #38bdf8;
+      transform: translateY(-2px);
+    }
+
+    .signal-card.pulse-red {
+      border-left-color: var(--red);
+    }
+
+    .signal-card.pulse-amber {
+      border-left-color: #f59e0b;
+    }
+
+    .signal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .signal-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill.norm { background: var(--green-bg); color: var(--green); }
+    .pill.warn { background: var(--amber-bg); color: var(--amber); }
+    .pill.alert { background: var(--red-bg); color: var(--red); }
+
+    .signal-body {
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .signal-body p + p {
+      margin-top: 6px;
+    }
+
+    .tap-hint {
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Forensic Inspector Drawer */
+    .inspector-box {
+      margin-top: 14px;
+      background: linear-gradient(135deg, #0f2544, #16325b);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      color: #e2e8f0;
+    }
+
+    .inspector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .inspector-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #38bdf8;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .inspector-content {
+      font-size: 13.5px;
+      color: #e2e8f0;
+    }
+
+    .mini-diagram {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mini-node {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Decision Bar */
+    .decision-bar {
+      margin-top: 18px;
+      background: rgba(15, 34, 64, 0.9);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-left: 5px solid #f59e0b;
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .decision-info h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #f59e0b;
+      margin-bottom: 4px;
+    }
+
+    .decision-info p {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .decision-info span {
+      font-weight: 400;
+      color: #93c5fd;
+      font-size: 14px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.25); }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+
+    .reason-box {
+      width: 100%;
+      margin-top: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      display: none;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .reason-box.open { display: flex; }
+
+    .reason-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(7, 19, 36, 0.8);
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .outcome-banner {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #ecfdf5;
+      display: none;
+    }
+
+    .outcome-banner.show { display: block; animation: fadeIn 0.25s ease; }
+
+    /* DASHBOARD 2: CLIENT JOURNEY */
+    .track-header {
+      background: rgba(30, 58, 138, 0.45);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .track-header.alt {
+      background: rgba(120, 53, 15, 0.55);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .track-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .flow-grid-7 {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      position: relative;
+    }
+
+    @media (max-width: 1100px) {
+      .flow-grid-7 {
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      }
+    }
+
+    .step-card {
+      background: #ffffff;
+      color: var(--text-dark);
+      border-radius: 14px;
+      padding: 14px 12px;
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 2px solid transparent;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .step-card:hover {
+      transform: translateY(-3px);
+    }
+
+    .step-card.active-step {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25), var(--shadow-card);
+      transform: translateY(-4px);
+    }
+
+    .step-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .role-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      padding: 4px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      line-height: 1.1;
+      flex: 1;
+      text-align: center;
+    }
+
+    .c-blue { background: #2563eb; }
+    .c-green { background: #15803d; }
+    .c-navy { background: #1e293b; }
+    .c-orange { background: #c2410c; }
+
+    .step-name {
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+
+    .step-desc {
+      font-size: 12px;
+      color: #475569;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .cfa-split {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 2px solid #2563eb;
+      font-size: 11px;
+      text-align: center;
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+
+    /* Fork Trigger */
+    .fork-banner {
+      margin: 18px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px dashed rgba(245, 158, 11, 0.6);
+      color: #fbbf24;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .flow-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .flow-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .flow-grid-4 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .step-card.alt-tint-orange { background: #fff7ed; }
+    .step-card.alt-tint-green { background: #ecfdf5; }
+    .step-card.alt-tint-slate { background: #f8fafc; }
+
+    /* Interactive Economics Lab */
+    .econ-lab {
+      margin-top: 18px;
+      background: rgba(15, 34, 64, 0.92);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .econ-lab {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .slider-wrap {
+      margin: 12px 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #f59e0b;
+      cursor: pointer;
+    }
+
+    .econ-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .econ-stat {
+      background: rgba(7, 19, 36, 0.7);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .econ-stat small {
+      display: block;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .econ-stat strong {
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .checklist {
+      list-style: none;
+      margin: 10px 0 14px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #cbd5e1;
+    }
+
+    /* Summary / Viral Card */
+    .viral-card {
+      max-width: 780px;
+      margin: 0 auto;
+      background: linear-gradient(145deg, #102546, #0a182e);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+
+    .archetype-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    @media (max-width: 640px) {
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+
+    .summary-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .summary-item h4 {
+      font-size: 12px;
+      color: #93c5fd;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #059669;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">AI-ТОРГИ · B2B</span>
+        <span class="brand-title">Симулятор решений агентов и человека</span>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" onclick="switchTab('case1')" id="tab-case1">
+          01 · Детектив рейтинга
+        </button>
+        <button class="nav-tab" onclick="switchTab('case2')" id="tab-case2">
+          02 · 2 разных пути
+        </button>
+        <button class="nav-tab" onclick="switchTab('summary')" id="tab-summary">
+          03 · Итоги смены <span class="progress-pill" id="progress-pill">0/2</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HERO CONTEXT -->
+    <section class="hero-strip">
+      <div>
+        <h1>Как AI-агенты управляют B2B-торгами молоком</h1>
+        <p>Изучите два реальных сценария в действии: проверьте сигналы антифрода по «Кофе Лайк», запустите путь сделки и примите решение за контроллера и руководителя продаж.</p>
+      </div>
+      <div class="hero-kpis">
+        <div class="kpi-chip">
+          <span>Рейтинг покупателя</span>
+          <strong id="kpi-rating">4,7 → ожидает решения</strong>
+        </div>
+        <div class="kpi-chip">
+          <span>Партия 500 л (ОСГ)</span>
+          <strong id="kpi-deal">Спор: скидка 50% vs 55%</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         TAB 1: DASHBOARD 1 (RATING REVIEW)
+         ========================================== -->
+    <section id="view-case1" class="view-section active">
+      <div class="d1-grid">
+        <!-- Left Column: Buyer + History -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="white-card">
+            <div class="eyebrow">Покупатель</div>
+            <div class="buyer-name">ООО «Кофе Лайк»</div>
+            <div class="meta-line">кофейня, 2 точки · ИНН 1832114280</div>
+            <div class="meta-line">Закупка: молоко питьевое 2,5–3,2% · 12 поставок за 30 дней</div>
+            <div class="rating-row">
+              <span>Рейтинг:</span>
+              <span class="rating-badge" id="buyer-rating-pill">4,7 (высокий)</span>
+              <span style="color:#64748b; font-size:13px;">· активен 18 мес.</span>
+            </div>
+            <div style="margin-top:8px; font-size:13px; font-weight:700; color:#334155;">
+              1 спор за 12 поставок
+            </div>
+          </div>
+
+          <div class="white-card amber-accent">
+            <div class="eyebrow amber">История сделок — последние 30 дней</div>
+            <div class="history-list">
+              <div class="history-item" onclick="selectSignal(1)">
+                <strong>12.12</strong>
+                <span>20 л · ОСГ 6 дн</span>
+                <span class="status-text ok">✓ принят в срок</span>
+              </div>
+              <div class="history-item bad" onclick="selectSignal(5)">
+                <strong>11.12</strong>
+                <span>30 л · ОСГ 5 дн</span>
+                <span class="status-text bad">✗ ОТКАЗ В ПРИЕМКЕ</span>
+              </div>
+              <div class="history-item" onclick="selectSignal(2)">
+                <strong>10.12</strong>
+                <span>20 л · ОСГ 6 дн</span>
+                <span class="status-text ok">✓ принят в срок</span>
+              </div>
+              <div class="history-item" onclick="selectSignal(2)">
+                <strong>08.12</strong>
+                <span>20 л · ОСГ 5 дн</span>
+                <span class="status-text ok">✓ принят в срок</span>
+              </div>
+              <div class="history-item" onclick="selectSignal(1)">
+                <strong>05.12</strong>
+                <span>40 л · ОСГ 6 дн</span>
+                <span class="status-text ok">✓ принят в срок</span>
+              </div>
+            </div>
+            <div class="history-footer">
+              Итог 30 дней: 15 выкупов · 1 невывоз · торг всегда в коридоре
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: 6 Signal Cards + Forensic Inspector -->
+        <div>
+          <div class="signals-grid">
+            <div class="signal-card" id="sig-1" onclick="selectSignal(1)">
+              <div class="signal-head">
+                <div class="signal-title">1. Счетчик спроса</div>
+                <span class="pill norm">● НОРМА</span>
+              </div>
+              <div class="signal-body">
+                <p>Сегодня: <strong>12 офферов · резерв 30 л · цена дня до 14:00</strong></p>
+                <p>Источник: журнал агента продавца</p>
+              </div>
+              <div class="tap-hint">🔍 Нажмите для разбора</div>
+            </div>
+
+            <div class="signal-card" id="sig-2" onclick="selectSignal(2)">
+              <div class="signal-head">
+                <div class="signal-title">2. Окно первого выбора</div>
+                <span class="pill norm">● НОРМА</span>
+              </div>
+              <div class="signal-body">
+                <p>Раннее окно: <strong>доступно (рейтинг 4,7) · лучший уровень цены в коридоре дня</strong></p>
+                <p>Доля покупок в окне: <strong>64%</strong></p>
+              </div>
+              <div class="tap-hint">🔍 Нажмите для разбора</div>
+            </div>
+
+            <div class="signal-card pulse-amber" id="sig-3" onclick="selectSignal(3)">
+              <div class="signal-head">
+                <div class="signal-title">3. Индекс выжидания</div>
+                <span class="pill warn">● Требует проверки</span>
+              </div>
+              <div class="signal-body">
+                <p>Кофейня ждет, чтобы взять молоко дешевле. На поздней стадии рейтинг не снижаем, но шанс попасть в раннее утреннее окно пропадает.</p>
+                <p style="color:#d97706; font-weight:800;">ТРЕБУЕТСЯ ОЦЕНКА КОНТРОЛЛЕРА.</p>
+              </div>
+              <div class="tap-hint">🔍 Нажмите для разбора</div>
+            </div>
+
+            <div class="signal-card" id="sig-4" onclick="selectSignal(4)">
+              <div class="signal-head">
+                <div class="signal-title">4. Закрытая шкала</div>
+                <span class="pill norm">● НОРМА</span>
+              </div>
+              <div class="signal-body">
+                <p>Попытки раскрытия завтрашней цены/лимитов: <strong>0</strong></p>
+                <p>Внутренние лимиты агенту раскрывать запрещено</p>
+              </div>
+              <div class="tap-hint">🔍 Нажмите для разбора</div>
+            </div>
+
+            <div class="signal-card pulse-red" id="sig-5" onclick="selectSignal(5)">
+              <div class="signal-head">
+                <div class="signal-title">5. Бронь с обязательством</div>
+                <span class="pill alert">● ТРЕВОГА</span>
+              </div>
+              <div class="signal-body">
+                <p>Последний невывоз: <strong>11.12 — 30 л, отказ от приемки</strong></p>
+                <p>Резервов с истекшим сроком: <strong>1</strong></p>
+              </div>
+              <div class="tap-hint">🔍 Связано со сделкой 11.12</div>
+            </div>
+
+            <div class="signal-card pulse-red selected" id="sig-6" onclick="selectSignal(6)">
+              <div class="signal-head">
+                <div class="signal-title">6. Антифрод-сигналы</div>
+                <span class="pill alert">● ТРЕВОГА</span>
+              </div>
+              <div class="signal-body">
+                <p>Флаг №3: <strong>общий платёжный счёт с ООО «Кофе Лайк»</strong></p>
+                <p>Дробление заказов: <strong>признак (3 заявки &lt; 30 л за день)</strong></p>
+              </div>
+              <div class="tap-hint">🔍 Нажмите для схемы фрода</div>
+            </div>
+          </div>
+
+          <!-- Interactive Forensic Panel -->
+          <div class="inspector-box" id="inspector-box">
+            <div class="inspector-header">
+              <div class="inspector-title" id="inspector-title">Разбор сигнала #6: Антифрод-сигналы</div>
+              <span class="pill alert" id="inspector-badge">ТРЕВОГА</span>
+            </div>
+            <div class="inspector-content" id="inspector-body">
+              Система зафиксировала 3 мелкие заявки (&lt; 30 л каждая) в течение одного дня с пересечением платёжного счёта. Покупатель пытается обходить пороги объёма или тестировать минимальную цену на микро-лотах.
+            </div>
+            <div class="mini-diagram" id="inspector-diagram">
+              <div class="mini-node">Заявка #1: &lt; 30 л</div>
+              <div class="mini-node">Заявка #2: &lt; 30 л</div>
+              <div class="mini-node">Заявка #3: &lt; 30 л</div>
+              <div class="mini-node" style="border-color:#ef4444; color:#fca5a5;">Общий счёт → Флаг №3</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Agent Recommendation Console -->
+      <div class="decision-bar">
+        <div class="decision-info">
+          <h3>Рекомендация AI-агента</h3>
+          <p>Понизить рейтинг: 4,7 → 4,6 <span>— отказ в приемке 11.12 + фрод-флаг №3 + выжидание</span></p>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-red" onclick="decideCase1('downgrade')">Подтвердить понижение</button>
+          <button class="btn btn-green" onclick="toggleReasonBox('upgrade')">Повысить (с обоснованием)</button>
+          <button class="btn btn-dark" onclick="toggleReasonBox('reject')">Отклонить — в журнал</button>
+        </div>
+
+        <div class="reason-box" id="case1-reason-box">
+          <input type="text" id="case1-reason-input" class="reason-input" placeholder="Укажите причину для журнала контроллера (например: сбой логистики 11.12 по нашей вине)..." />
+          <button class="btn btn-blue" onclick="submitCase1Custom()">Зафиксировать в журнале</button>
+        </div>
+      </div>
+
+      <div class="outcome-banner" id="case1-outcome"></div>
+    </section>
+
+    <!-- ==========================================
+         TAB 2: DASHBOARD 2 (CLIENT JOURNEY & 55% CASE)
+         ========================================== -->
+    <section id="view-case2" class="view-section">
+      <!-- Standard Path -->
+      <div class="track-header">
+        <div class="track-title">СТАНДАРТНЫЙ ПУТЬ · партия соответствует заказу, объем и условия подтверждены</div>
+        <div class="btn-group">
+          <button class="btn btn-blue" onclick="playStandardFlow()" id="btn-play-flow">▶ Проиграть путь сделки</button>
+          <button class="btn btn-dark" onclick="toggleCFA()" id="btn-cfa-toggle">Режим оплаты: 100% сразу</button>
+        </div>
+      </div>
+
+      <div class="flow-grid-7">
+        <div class="step-card active-step" id="std-1" onclick="selectStdStep(1)">
+          <div class="step-top">
+            <span class="step-num c-blue">1</span>
+            <span class="role-badge c-blue">Товарный учет</span>
+          </div>
+          <div class="step-name">Проверка партии</div>
+          <div class="step-desc">WMS / ERP: избыток, ОСГ и документы</div>
+        </div>
+
+        <div class="step-card" id="std-2" onclick="selectStdStep(2)">
+          <div class="step-top">
+            <span class="step-num c-blue">2</span>
+            <span class="role-badge c-blue">Агент продавца</span>
+          </div>
+          <div class="step-name">Поиск покупателя</div>
+          <div class="step-desc">Подбор B2B-покупателя и расчет цены</div>
+        </div>
+
+        <div class="step-card" id="std-3" onclick="selectStdStep(3)">
+          <div class="step-top">
+            <span class="step-num c-blue">3</span>
+            <span class="role-badge c-blue">Агент покупателя</span>
+          </div>
+          <div class="step-name">Оценка оффера</div>
+          <div class="step-desc">Потребность, цена, ОСГ и условия сделки</div>
+        </div>
+
+        <div class="step-card" id="std-4" onclick="selectStdStep(4)">
+          <div class="step-top">
+            <span class="step-num c-blue">4</span>
+            <span class="role-badge c-blue">Агенты</span>
+          </div>
+          <div class="step-name">Согласование</div>
+          <div class="step-desc">Цена, объем, срок вывоза и способ оплаты</div>
+        </div>
+
+        <div class="step-card" id="std-5" onclick="selectStdStep(5)">
+          <div class="step-top">
+            <span class="step-num c-green">5</span>
+            <span class="role-badge c-green">Человек</span>
+          </div>
+          <div class="step-name">Договор</div>
+          <div class="step-desc">Проверка и подписание. При выборе ЦФА подключается агент расчетов</div>
+        </div>
+
+        <div class="step-card" id="std-6" onclick="selectStdStep(6)">
+          <div class="step-top">
+            <span class="step-num c-navy">6</span>
+            <span class="role-badge c-navy">Логистика</span>
+          </div>
+          <div class="step-name">Отгрузка</div>
+          <div class="step-desc">Комплектация, отгрузка и приемка товара</div>
+        </div>
+
+        <div class="step-card" id="std-7" onclick="selectStdStep(7)">
+          <div class="step-top">
+            <span class="step-num c-navy">7</span>
+            <span class="role-badge c-navy">Оплата</span>
+          </div>
+          <div class="step-name">Расчет</div>
+          <div class="step-desc" id="std-pay-main">Оплата сразу 100%</div>
+          <div class="cfa-split" id="std-pay-cfa">или Расчет через инструменты ЦФА</div>
+        </div>
+      </div>
+
+      <div class="inspector-box" style="margin-top:12px;">
+        <div class="inspector-header">
+          <div class="inspector-title" id="std-step-title">Шаг 1 · Товарный учет (WMS / ERP)</div>
+          <span class="pill norm" id="std-step-actor">Автоматика</span>
+        </div>
+        <div class="inspector-content" id="std-step-body">
+          Система обнаруживает свободный избыток молока на складе, проверяет остаточный срок годности (ОСГ) и ветеринарные документы, прежде чем выпустить партию к агенту продавца.
+        </div>
+      </div>
+
+      <!-- Alternative Branch Trigger -->
+      <div class="fork-banner">
+        <span>⚡ ТРИГГЕР ВЕТВЛЕНИЯ: ЕСЛИ НОВЫЙ ПОКУПАТЕЛЬ ПРЕДЛАГАЕТ СКИДКУ ВЫШЕ КОРИДОРА ↓</span>
+        <span style="font-size:12px; color:#fde68a;">Сделка 500 л · Запрос 55% при лимите 50%</span>
+      </div>
+
+      <!-- Alternative Path -->
+      <div class="track-header alt">
+        <div class="track-title">АЛЬТЕРНАТИВНЫЙ ПУТЬ · Новый покупатель предлагает выкупить 500 л со скидкой 55% (коридор — до 50%) и предоплатой 100%</div>
+      </div>
+
+      <div class="flow-grid-4">
+        <div class="step-card alt-tint-orange">
+          <div class="step-top">
+            <span class="step-num c-orange">1</span>
+            <span class="role-badge c-orange">Агент продавца</span>
+          </div>
+          <div class="step-name">Оценка экономики</div>
+          <div class="step-desc">100% предоплата и самовывоз за 2 часа. Дополнительные 5 п.п. скидки снижают выручку на <strong>1 750 ₽</strong>, но дают немедленную оплату и исключают риск дальнейшего ухудшения ОСГ.</div>
+        </div>
+
+        <div class="step-card alt-tint-orange">
+          <div class="step-top">
+            <span class="step-num c-orange">2</span>
+            <span class="role-badge c-orange">Агент продавца</span>
+          </div>
+          <div class="step-name">Встречное предложение</div>
+          <div class="step-desc">Предлагает скидку <strong>50%</strong>. Расчет для согласования исключения параллельно направляет руководителю продаж.</div>
+        </div>
+
+        <div class="step-card alt-tint-green">
+          <div class="step-top">
+            <span class="step-num c-green">3</span>
+            <span class="role-badge c-green">Руководитель продаж</span>
+          </div>
+          <div class="step-name">Выбор решения</div>
+          <div class="step-desc">Руководитель выбирает: разрешить скидку 55%, сохранить предел 50% или предложить встречные условия.</div>
+        </div>
+
+        <div class="step-card alt-tint-slate">
+          <div class="step-top">
+            <span class="step-num c-navy">4</span>
+            <span class="role-badge c-navy">Условия исключения</span>
+          </div>
+          <div class="step-name">Только для этой сделки</div>
+          <div class="step-desc">Полная предоплата; вывоз всей партии в срок; плательщик совпадает с покупателем. Количество исключений ограничено.</div>
+        </div>
+      </div>
+
+      <!-- Interactive Economics & Executive Decision Lab -->
+      <div class="econ-lab">
+        <div>
+          <div class="eyebrow amber" style="color:#fbbf24;">Интерактивный калькулятор сделки (500 л)</div>
+          <p style="font-size:13px; color:#cbd5e1;">Проверьте математику агента: при базовой цене партии 35 000 ₽ (70 ₽/л) каждые 5 п.п. скидки стоят ровно 1 750 ₽.</p>
+
+          <div class="slider-wrap">
+            <label for="discount-slider" style="font-size:13px; font-weight:700; display:flex; justify-content:space-between;">
+              <span>Симуляция скидки:</span>
+              <span id="slider-val" style="color:#fbbf24;">55% (исключение)</span>
+            </label>
+            <input type="range" id="discount-slider" min="45" max="60" value="55" step="1" oninput="updateEconSlider(this.value)" />
+          </div>
+
+          <div class="econ-stats">
+            <div class="econ-stat">
+              <small>Выручка за 500 л</small>
+              <strong id="econ-rev">15 750 ₽</strong>
+            </div>
+            <div class="econ-stat">
+              <small>К коридору 50%</small>
+              <strong id="econ-diff" style="color:#f87171;">-1 750 ₽</strong>
+            </div>
+            <div class="econ-stat">
+              <small>Риск порчи ОСГ</small>
+              <strong id="econ-risk" style="color:#34d399;">0% (вывоз 2 ч)</strong>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="eyebrow" style="color:#34d399;">Пульт руководителя продаж (Шаг 3)</div>
+          <ul class="checklist">
+            <li>✅ Полная предоплата 100%</li>
+            <li>✅ Вывоз всей партии за 2 часа</li>
+            <li>✅ Плательщик совпадает с покупателем</li>
+            <li>✅ Общие ценовые лимиты системы не меняются</li>
+          </ul>
+          <div class="btn-group">
+            <button class="btn btn-green" onclick="decideCase2('allow55')">Разрешить скидку 55%</button>
+            <button class="btn btn-amber" onclick="decideCase2('keep50')">Сохранить предел 50%</button>
+            <button class="btn btn-dark" onclick="decideCase2('counter')">Встречные условия (52%)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="outcome-banner" id="case2-outcome"></div>
+    </section>
+
+    <!-- ==========================================
+         TAB 3: VIRAL SUMMARY CARD
+         ========================================== -->
+    <section id="view-summary" class="view-section">
+      <div class="viral-card">
+        <div class="archetype-badge" id="sum-archetype">Симуляция не завершена</div>
+        <h2 style="font-size:24px; font-weight:800; color:#fff; margin-bottom:6px;" id="sum-title">Примите оба решения, чтобы открыть профиль</h2>
+        <p style="font-size:14px; color:#cbd5e1;" id="sum-desc">Пройдите кейс «Кофе Лайк» на вкладке 01 и согласование скидки 55% на вкладке 02.</p>
+
+        <div class="summary-grid">
+          <div class="summary-item">
+            <h4>Кейс 01 · Рейтинг «Кофе Лайк»</h4>
+            <p style="font-size:14px; font-weight:700;" id="sum-c1">Ожидает решения контроллера</p>
+          </div>
+          <div class="summary-item">
+            <h4>Кейс 02 · Партия 500 л (ОСГ)</h4>
+            <p style="font-size:14px; font-weight:700;" id="sum-c2">Ожидает решения руководителя</p>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-blue" onclick="copyViralSummary()">📋 Скопировать вердикт для Telegram</button>
+          <button class="btn btn-dark" onclick="resetSimulation()">🔄 Сбросить и пройти заново</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Скопировано в буфер обмена!</div>
+
+  <script>
+    const state = {
+      case1Decision: null,
+      case1Text: 'Ожидает решения',
+      case2Decision: null,
+      case2Text: 'Ожидает решения',
+      cfaEnabled: false,
+      flowTimer: null,
+      pendingAction1: null
+    };
+
+    const signalDetails = {
+      1: {
+        title: 'Разбор сигнала #1: Счетчик спроса',
+        badge: 'НОРМА',
+        badgeClass: 'norm',
+        body: 'В журнале агента продавца на сегодня 12 активных офферов при резерве 30 л, цена дня фиксируется до 14:00. Объём спроса здоровый — дефицита ликвидности нет.',
+        nodes: ['12 офферов сегодня', 'Резерв: 30 л', 'Цена дня до 14:00']
+      },
+      2: {
+        title: 'Разбор сигнала #2: Окно первого выбора',
+        badge: 'НОРМА',
+        badgeClass: 'norm',
+        body: 'Текущий рейтинг 4,7 открывает доступ к раннему утреннему окну и лучшей цене в коридоре дня. 64% закупок «Кофе Лайк» совершает именно в этом окне — это ценная привилегия.',
+        nodes: ['Рейтинг 4,7 = VIP-окно', '64% покупок в окне', 'Понижение закроет доступ']
+      },
+      3: {
+        title: 'Разбор сигнала #3: Индекс выжидания',
+        badge: 'ТРЕБУЕТ ПРОВЕРКИ',
+        badgeClass: 'warn',
+        body: 'Покупатель затягивает выкуп, ожидая снижения цены ближе к концу срока годности (ОСГ). Само по себе ожидание не снижает рейтинг на поздней стадии, но лишает кофейню шанса попасть в раннее окно. Нужен взгляд контроллера.',
+        nodes: ['Тактика выжидания', 'Потеря утреннего окна', 'Оценка контроллера']
+      },
+      4: {
+        title: 'Разбор сигнала #4: Закрытая шкала',
+        badge: 'НОРМА',
+        badgeClass: 'norm',
+        body: 'Периметр безопасности не нарушен: зафиксировано 0 попыток выведать завтрашнюю цену или внутренние ценовые лимиты агента.',
+        nodes: ['Попыток раскрытия: 0', 'Лимиты защищены']
+      },
+      5: {
+        title: 'Разбор сигнала #5: Бронь с обязательством',
+        badge: 'ТРЕВОГА',
+        badgeClass: 'alert',
+        body: 'Сработала связка со сделкой 11.12: забронировано 30 л (ОСГ 5 дней), но на приемке произошёл отказ. Также числится 1 резерв с истекшим сроком — это прямая нагрузка на риск списания.',
+        nodes: ['11.12 · 30 л · ОСГ 5 дн', 'Отказ в приемке', '1 просроченный резерв']
+      },
+      6: {
+        title: 'Разбор сигнала #6: Антифрод-сигналы',
+        badge: 'ТРЕВОГА',
+        badgeClass: 'alert',
+        body: 'Система зафиксировала 3 мелкие заявки (< 30 л каждая) в течение одного дня с пересечением платёжного счёта. Покупатель пытается обходить пороги объёма или тестировать минимальную цену на микро-лотах.',
+        nodes: ['Заявка #1: < 30 л', 'Заявка #2: < 30 л', 'Заявка #3: < 30 л', 'Общий счёт → Флаг №3']
+      }
+    };
+
+    const stdStepDetails = {
+      1: ['Шаг 1 · Товарный учет (WMS / ERP)', 'Автоматика', 'Система обнаруживает свободный избыток молока на складе, проверяет остаточный срок годности (ОСГ) и документы перед запуском торгов.'],
+      2: ['Шаг 2 · Поиск покупателя (Агент продавца)', 'AI-агент', 'Агент продавца автоматически подбирает релевантных B2B-покупателей (кофейни, HoReCa) и рассчитывает стартовую цену в рамках коридора.'],
+      3: ['Шаг 3 · Оценка оффера (Агент покупателя)', 'AI-агент', 'Агент со стороны покупателя сопоставляет цену, остаточный срок годности и потребность торговых точек.'],
+      4: ['Шаг 4 · Согласование условий', 'AI ↔ AI', 'Два агента синхронизируют финальную цену, объём партии, окно вывоза и способ расчёта.'],
+      5: ['Шаг 5 · Договор и контроль', 'Человек + ЦФА', 'Юридическая проверка и подписание договора. Если выбран инструмент ЦФА, к сделке автоматически подключается агент расчетов.'],
+      6: ['Шаг 6 · Отгрузка', 'Логистика', 'Комплектация партии на складе, отгрузка и подтверждение приемки покупателем.'],
+      7: ['Шаг 7 · Расчет', 'Финансы', 'Мгновенная оплата 100% либо проведение расчёта через цифровые финансовые активы (ЦФА).']
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.getElementById('view-' + tabId).classList.add('active');
+      if (tabId === 'summary') updateSummary();
+    }
+
+    function selectSignal(num) {
+      document.querySelectorAll('.signal-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('sig-' + num).classList.add('selected');
+      const d = signalDetails[num];
+      document.getElementById('inspector-title').textContent = d.title;
+      const badge = document.getElementById('inspector-badge');
+      badge.textContent = d.badge;
+      badge.className = 'pill ' + d.badgeClass;
+      document.getElementById('inspector-body').textContent = d.body;
+
+      const diag = document.getElementById('inspector-diagram');
+      diag.innerHTML = d.nodes.map(n => `<div class="mini-node">${n}</div>`).join('');
+    }
+
+    function toggleReasonBox(action) {
+      state.pendingAction1 = action;
+      const box = document.getElementById('case1-reason-box');
+      box.classList.add('open');
+      document.getElementById('case1-reason-input').focus();
+    }
+
+    function decideCase1(type, customReason = '') {
+      const box = document.getElementById('case1-reason-box');
+      box.classList.remove('open');
+      const out = document.getElementById('case1-outcome');
+      const ratingPill = document.getElementById('buyer-rating-pill');
+      const kpiRating = document.getElementById('kpi-rating');
+
+      if (type === 'downgrade') {
+        state.case1Decision = 'downgrade';
+        state.case1Text = 'Рейтинг снижен: 4,7 → 4,6 (рекомендация AI подтверждена)';
+        ratingPill.textContent = '4,6 (пересмотрен)';
+        ratingPill.style.background = '#fee2e2';
+        ratingPill.style.color = '#dc2626';
+        kpiRating.textContent = '4,7 → 4,6 (понижен)';
+        out.innerHTML = `<strong>Вердикт контроллера зафиксирован:</strong> рейтинг ООО «Кофе Лайк» понижен с <strong>4,7 до 4,6</strong>. Завтра кофейня теряет приоритет в раннем утреннем окне, а антифрод-мониторинг переводит дробление заказов под жёсткий лимит.`;
+      } else if (type === 'upgrade') {
+        state.case1Decision = 'upgrade';
+        state.case1Text = `Рейтинг повышен: 4,7 → 4,8 (обоснование: ${customReason})`;
+        ratingPill.textContent = '4,8 (повышен)';
+        ratingPill.style.background = '#d1fae5';
+        ratingPill.style.color = '#059669';
+        kpiRating.textContent = '4,7 → 4,8 (повышен)';
+        out.innerHTML = `<strong>Решение внесено в журнал:</strong> рейтинг повышен вопреки тревогам агента. Причина: <em>«${escapeHtml(customReason)}»</em>. Агент пересчитает веса фрод-флага №3 на следующий цикл.`;
+      } else {
+        state.case1Decision = 'reject';
+        state.case1Text = `Рекомендация отклонена, рейтинг сохранён 4,7 (причина: ${customReason})`;
+        ratingPill.textContent = '4,7 (сохранён)';
+        kpiRating.textContent = '4,7 (сохранён)';
+        out.innerHTML = `<strong>Рекомендация отклонена:</strong> рейтинг остался <strong>4,7</strong>, причина <em>«${escapeHtml(customReason)}»</em> записана в журнал аудита.`;
+      }
+
+      out.classList.add('show');
+      updateProgress();
+      showToast('Решение по «Кофе Лайк» сохранено!');
+    }
+
+    function submitCase1Custom() {
+      const val = document.getElementById('case1-reason-input').value.trim();
+      const reason = val || 'Особое решение контроллера после сверки с клиентом';
+      decideCase1(state.pendingAction1 || 'reject', reason);
+    }
+
+    function selectStdStep(num) {
+      document.querySelectorAll('.step-card[id^="std-"]').forEach(c => c.classList.remove('active-step'));
+      document.getElementById('std-' + num).classList.add('active-step');
+      const d = stdStepDetails[num];
+      document.getElementById('std-step-title').textContent = d[0];
+      document.getElementById('std-step-actor').textContent = d[1];
+      document.getElementById('std-step-body').textContent = d[2];
+    }
+
+    function playStandardFlow() {
+      if (state.flowTimer) clearInterval(state.flowTimer);
+      let step = 1;
+      selectStdStep(1);
+      state.flowTimer = setInterval(() => {
+        step++;
+        if (step > 7) {
+          clearInterval(state.flowTimer);
+          state.flowTimer = null;
+          showToast('Стандартный путь сделки завершён за 7 шагов!');
+          return;
+        }
+        selectStdStep(step);
+      }, 950);
+    }
+
+    function toggleCFA() {
+      state.cfaEnabled = !state.cfaEnabled;
+      const btn = document.getElementById('btn-cfa-toggle');
+      const mainPay = document.getElementById('std-pay-main');
+      const cfaPay = document.getElementById('std-pay-cfa');
+      if (state.cfaEnabled) {
+        btn.textContent = 'Режим оплаты: Инструменты ЦФА';
+        btn.classList.remove('btn-dark');
+        btn.classList.add('btn-green');
+        mainPay.style.opacity = '0.45';
+        cfaPay.style.background = '#dbeafe';
+        cfaPay.style.padding = '4px';
+        cfaPay.style.borderRadius = '6px';
+        showToast('Подключен агент расчетов ЦФА на шаге 5 и 7');
+      } else {
+        btn.textContent = 'Режим оплаты: 100% сразу';
+        btn.classList.add('btn-dark');
+        btn.classList.remove('btn-green');
+        mainPay.style.opacity = '1';
+        cfaPay.style.background = 'transparent';
+        cfaPay.style.padding = '0';
+      }
+    }
+
+    function updateEconSlider(val) {
+      const discount = Number(val);
+      const base = 35000;
+      const rev = Math.round(base * (1 - discount / 100));
+      const corridorRev = 17500;
+      const diff = rev - corridorRev;
+
+      document.getElementById('slider-val').textContent = discount + '% ' + (discount > 50 ? '(исключение)' : '(в коридоре)');
+      document.getElementById('econ-rev').textContent = rev.toLocaleString('ru-RU') + ' ₽';
+
+      const diffEl = document.getElementById('econ-diff');
+      diffEl.textContent = (diff >= 0 ? '+' : '') + diff.toLocaleString('ru-RU') + ' ₽';
+      diffEl.style.color = diff >= 0 ? '#34d399' : '#f87171';
+
+      const riskEl = document.getElementById('econ-risk');
+      if (discount >= 55) {
+        riskEl.textContent = '0% (вывоз 2 ч)';
+        riskEl.style.color = '#34d399';
+      } else if (discount > 50) {
+        riskEl.textContent = '15% (торг)';
+        riskEl.style.color = '#fbbf24';
+      } else {
+        riskEl.textContent = '35% (риск срыва)';
+        riskEl.style.color = '#f87171';
+      }
+    }
+
+    function decideCase2(type) {
+      const out = document.getElementById('case2-outcome');
+      const kpiDeal = document.getElementById('kpi-deal');
+
+      if (type === 'allow55') {
+        state.case2Decision = 'allow55';
+        state.case2Text = 'Разрешено исключение 55% (15 750 ₽ сразу, риск ОСГ = 0%)';
+        kpiDeal.textContent = 'Одобрено 55% · Вывоз 2 ч';
+        out.innerHTML = `<strong>Исключение согласовано руководителем:</strong> партия 500 л уходит со скидкой <strong>55%</strong> по 100% предоплате (15 750 ₽) и самовывозом за 2 часа. Упущено 1 750 ₽ к коридору, но риск порчи ОСГ полностью снят. Общие лимиты системы не изменились.`;
+      } else if (type === 'keep50') {
+        state.case2Decision = 'keep50';
+        state.case2Text = 'Сохранён предел коридора 50% (борьба за 1 750 ₽ выручки)';
+        kpiDeal.textContent = 'Жёсткий коридор 50%';
+        out.innerHTML = `<strong>Предел 50% сохранён:</strong> агент продавца настаивает на цене коридора (17 500 ₽). Если новый покупатель откажется, партию придётся срочно распределять по кофейням с падающим ОСГ.`;
+      } else {
+        state.case2Decision = 'counter';
+        state.case2Text = 'Отправлены встречные условия (компромисс 52%)';
+        kpiDeal.textContent = 'Встречное: 52%';
+        out.innerHTML = `<strong>Встречный оффер отправлен:</strong> руководитель предложил компромисс <strong>52%</strong> при сохранении самовывоза за 2 часа и совпадении плательщика. Экономия к запросу клиента: +1 050 ₽.`;
+      }
+
+      out.classList.add('show');
+      updateProgress();
+      showToast('Решение по сделке 500 л зафиксировано!');
+    }
+
+    function updateProgress() {
+      const done = (state.case1Decision ? 1 : 0) + (state.case2Decision ? 1 : 0);
+      document.getElementById('progress-pill').textContent = done + '/2';
+    }
+
+    function updateSummary() {
+      document.getElementById('sum-c1').textContent = state.case1Text;
+      document.getElementById('sum-c2').textContent = state.case2Text;
+
+      const arch = document.getElementById('sum-archetype');
+      const title = document.getElementById('sum-title');
+      const desc = document.getElementById('sum-desc');
+
+      if (!state.case1Decision || !state.case2Decision) {
+        arch.textContent = 'Ожидает завершения';
+        title.textContent = 'Примите оба решения, чтобы открыть профиль';
+        desc.textContent = 'Пройдите кейс «Кофе Лайк» на вкладке 01 и согласование скидки 55% на вкладке 02.';
+        return;
+      }
+
+      if (state.case1Decision === 'downgrade' && state.case2Decision === 'allow55') {
+        arch.textContent = 'Архетип: Мастер Ликвидности и Дисциплины';
+        title.textContent = '«Жёсткий к фроду, гибкий к скорости»';
+        desc.textContent = 'Вы поддержали AI в наказании за дробление заказов и отказ 11.12, но вовремя спасли 500 л от порчи ОСГ за счёт точечного исключения.';
+      } else if (state.case1Decision === 'downgrade' && state.case2Decision === 'keep50') {
+        arch.textContent = 'Архетип: Железный Алгоритм';
+        title.textContent = '«Лимиты и правила — превыше всего»';
+        desc.textContent = 'Никаких поблажек ни фрод-флагам «Кофе Лайк», ни демпингу 55%. Вы защищаете маржу и чистоту ценового коридора.';
+      } else {
+        arch.textContent = 'Архетип: Стратег-Переговорщик';
+        title.textContent = '«Человеческий контекст важнее сухой цифры»';
+        desc.textContent = 'Вы не боитесь корректировать рекомендации AI-агента и искать нестандартные встречные условия ради долгосрочных отношений.';
+      }
+    }
+
+    function copyViralSummary() {
+      const text = `🥛 Я прошёл симулятор AI-торгов молоком!\n` +
+        `• Профиль: ${document.getElementById('sum-title').textContent}\n` +
+        `• Кейс «Кофе Лайк»: ${state.case1Text}\n` +
+        `• Партия 500 л (ОСГ): ${state.case2Text}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Скопировано! Можно вставлять в Telegram'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Скопировано в буфер обмена!');
+      }
+    }
+
+    function resetSimulation() {
+      state.case1Decision = null;
+      state.case1Text = 'Ожидает решения';
+      state.case2Decision = null;
+      state.case2Text = 'Ожидает решения';
+      document.getElementById('case1-outcome').classList.remove('show');
+      document.getElementById('case2-outcome').classList.remove('show');
+      document.getElementById('buyer-rating-pill').textContent = '4,7 (высокий)';
+      document.getElementById('buyer-rating-pill').style.background = '#d1fae5';
+      document.getElementById('buyer-rating-pill').style.color = '#059669';
+      document.getElementById('kpi-rating').textContent = '4,7 → ожидает решения';
+      document.getElementById('kpi-deal').textContent = 'Спор: скидка 50% vs 55%';
+      updateProgress();
+      updateSummary();
+      switchTab('case1');
+      showToast('Симуляция сброшена');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
